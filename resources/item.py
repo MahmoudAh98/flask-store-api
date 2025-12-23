@@ -1,0 +1,55 @@
+from uuid import uuid4
+
+from flask.views import MethodView
+from flask_smorest import Blueprint, abort
+
+from db import items,stores
+from schemas import ItemSchema ,ItemUpdateSchema
+
+blp = Blueprint("Items", __name__, description="Operations on items")
+
+@blp.route("/item")
+class Item(MethodView):
+    def get(self):
+        return {"items": list(items.values())}
+    @blp.arguments(ItemSchema)
+    def post(self,request_data):
+        if request_data["store_id"] not in stores:
+            abort(404, message="Store not found")
+
+        for item in items.values():
+            if (
+                    request_data["name"] == item["name"] and
+                    request_data["store_id"] == item["store_id"]
+            ):
+                abort(400, message="item already exist")
+
+        item_id = uuid4().hex
+        item = {**request_data, "id": item_id}
+        items[item_id] = item
+
+        return item, 201
+
+@blp.route("/item/<string:item_id>")
+class ItemsList(MethodView):
+    @blp.arguments(ItemUpdateSchema)
+    def put(self,request_data,item_id):
+        try:
+            item = items[item_id]
+            item |= request_data
+            return item
+        except KeyError:
+            abort(404, message="Item not found.")
+
+    def delete(self,item_id):
+        try:
+            del items[item_id]
+            return {"message": "Item deleted."}
+        except KeyError:
+            abort(404, message="Item not found.")
+
+    def get(self,item_id):
+        try:
+            return items[item_id]
+        except KeyError:
+            abort(404, message="Store not found.")
